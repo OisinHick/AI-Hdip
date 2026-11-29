@@ -1,215 +1,267 @@
-NumPy
+This notebook demonstrates the end-to-end workflow of:
 
-NumPy is a popular library for storing arrays of numbers and performing computations on them. Not only this enables to write often clearer code, this also makes the code faster, since most NumPy routines are implemented in C for speed.
+    Understanding the non-sharded file I/O bottleneck by loading individual image files.
+    Creating discrete data shards aligned with batch boundaries.
+    Profiling I/O speed improvements from data sharded formats.
+    Implementing a custom PyTorch IterableDataset with multi-worker safety and in-memory buffer shuffling.
+    Extracting streaming data from shards to train and evaluate a Support Vector Machine (SVM) model.
 
 To download this notebook click on this link
 
-To install numpy in your environemt use the following command:
-
-!pip install numpy
-
-To use NumPy in your program, you need to import it as follows
-
+import os
+import time
+import glob
+import random
 import numpy as np
+import torch
+import torchvision
+from torchvision import datasets, transforms
+from torch.utils.data import IterableDataset, DataLoader
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, classification_report
 
-Array creation
+# Set up local directories
+BASE_DIR = "./mnist_sharding_demo"
+INDIVIDUAL_FILES_DIR = os.path.join(BASE_DIR, "individual_files")
+SHARDS_DIR = os.path.join(BASE_DIR, "shards")
 
-NumPy arrays can be created from Python lists
+os.makedirs(INDIVIDUAL_FILES_DIR, exist_ok=True)
+os.makedirs(SHARDS_DIR, exist_ok=True)
 
-my_array = np.array([1, 2, 3])
-my_array
+print("Environment setup complete.")
 
-NumPy supports array of arbitrary dimension. For example, we can create two-dimensional arrays (e.g. to store a matrix) as follows
+Step 1: Download MNIST & Save as Individual Files
 
-my_2d_array = np.array([[1, 2, 3], [4, 5, 6]])
-my_2d_array
+Simulating standard un-sharded dataset structures where thousands of small files are stored individually on disk.
 
-We can access individual elements of a 2d-array using two indices
+# Load standard MNIST training dataset
+mnist_raw = datasets.MNIST(root=BASE_DIR, train=True, download=True, transform=transforms.ToTensor())
 
-my_2d_array[1, 2]
+# Save 10,000 samples as individual .pt files
+NUM_SAMPLES = 10000
+print(f"Saving {NUM_SAMPLES} samples as individual files to disk...")
 
-We can also access rows
+for idx in range(NUM_SAMPLES):
+    image, label = mnist_raw[idx]
+    file_path = os.path.join(INDIVIDUAL_FILES_DIR, f"sample_{idx:05d}.pt")
+    torch.save({"image": image, "label": label}, file_path)
 
-my_2d_array[1]
+print("Finished writing individual files.")
 
-and columns
+Now let’s take a look at the data!
 
-my_2d_array[:, 2]
+import matplotlib.pyplot as plt
 
-Arrays have a shape attribute
+# Create a figure grid for 10 images (2 rows, 5 columns)
+fig, axes = plt.subplots(2, 5, figsize=(10, 4))
 
-print(my_array.shape)
-print(my_2d_array.shape)
+for i, ax in enumerate(axes.flat):
+    image, label = mnist_raw[i]
+    
+    # Remove single-channel dimension: (1, 28, 28) -> (28, 28)
+    image_sq = image.squeeze()
+    
+    ax.imshow(image_sq, cmap='gray')
+    ax.set_title(f"Label: {label}")
+    ax.axis('off')
 
-Contrary to Python lists, NumPy arrays must have a type and all elements of the array must have the same type.
-
-my_array.dtype
-
-The main types are int32 (32-bit integers), int64 (64-bit integers), float32 (32-bit real values) and float64 (64-bit real values).
-
-The dtype can be specified when creating the array
-
-my_array = np.array([1, 2, 3], dtype=np.float64)
-my_array.dtype
-
-We can create arrays of all zeros using
-
-zero_array = np.zeros((2, 3))
-zero_array
-
-and similarly for all ones using ones instead of zeros.
-
-We can create a range of values using
-
-np.arange(5)
-
-or specifying the starting point
-
-np.arange(3, 5)
-
-Another useful routine is linspace for creating linearly spaced values in an interval. For instance, to create 10 values in [0, 1], we can use
-
-np.linspace(0, 1, 10)
-
-Another important operation is reshape, for changing the shape of an array
-
-my_array = np.array([1, 2, 3, 4, 5, 6])
-my_array.reshape(3, 2)
-
-Play with these operations and make sure you understand them well.
-Basic operations
-
-In NumPy, we express computations directly over arrays. This makes the code much more succint.
-
-Arithmetic operations can be performed directly over arrays. For instance, assuming two arrays have a compatible shape, we can add them as follows
-
-array_a = np.array([1, 2, 3])
-array_b = np.array([4, 5, 6])
-array_a + array_b
-
-Compare this with the equivalent computation using a for loop
-
-array_out = np.zeros_like(array_a)
-for i in range(len(array_a)):
-  array_out[i] = array_a[i] + array_b[i]
-array_out
-
-Not only this code is more verbose, it will also run much more slowly.
-
-In NumPy, functions that operates on arrays in an element-wise fashion are called universal functions. For instance, this is the case of np.sin
-
-np.sin(array_a)
-
-Vector inner product can be performed using np.dot
-
-np.dot(array_a, array_b)
-
-When the two arguments to np.dot are both 2d arrays, np.dot becomes matrix multiplication
-
-array_A = np.random.rand(5, 3)
-array_B = np.random.randn(3, 4)
-np.dot(array_A, array_B)
-
-Matrix transpose can be done using .transpose() or .T for short
-
-array_A.T
-
-Slicing and masking
-
-Like Python lists, NumPy arrays support slicing
-
-np.arange(10)[5:]
-
-We can also select only certain elements from the array
-
-x = np.arange(10)
-mask = x >= 5
-x[mask]
-
-Exercises
-
-Exercise 1. Create a 3d array of shape (2, 2, 2), containing 8 values. Access individual elements and slices.
-
-
-Exercise 2. Rewrite the relu function (see Python section) using np.maximum. Check that it works on both a single value and on an array of values.
-
-def relu_numpy(x):
-  return
-
-relu_numpy(np.array([1, -3, 2.5]))
-
-Exercise 3. Rewrite the Euclidean norm of a vector (1d array) using NumPy (without for loop)
-
-def euclidean_norm_numpy(x):
-  return
-
-my_vector = np.array([0.5, -1.2, 3.3, 4.5])
-euclidean_norm_numpy(my_vector)
-
-Exercise 4. Write a function that computes the Euclidean norms of a matrix (2d array) in a row-wise fashion. Hint: use the axis argument of np.sum.
-
-def euclidean_norm_2d(X):
-  return
-
-my_matrix = np.array([[0.5, -1.2, 4.5],
-                      [-3.2, 1.9, 2.7]])
-# Should return an array of size 2.
-euclidean_norm_2d(my_matrix)
-
-Exercise 5. Compute the mean value of the features in the iris dataset. Hint: use the axis argument on np.mean.
-
-!pip install sklearn
-
-from sklearn.datasets import load_iris
-X, y = load_iris(return_X_y=True)
-
-# Result should be an array of size 4.
-
-Matplotlib
-Basic plots
-
-Matplotlib is a plotting library for Python.
-
-We start with a rudimentary plotting example.
-
-from matplotlib import pyplot as plt
-
-x_values = np.linspace(-3, 3, 100)
-
-plt.figure()
-plt.plot(x_values, np.sin(x_values), label="Sinusoid")
-plt.xlabel("x")
-plt.ylabel("sin(x)")
-plt.title("Matplotlib example")
-plt.legend(loc="upper left")
+plt.tight_layout()
 plt.show()
 
-We continue with a rudimentary scatter plot example. This example displays samples from the iris dataset using the first two features. Colors indicate class membership (there are 3 classes).
+Step 2: Profiling Individual Files Loading Time
 
-from sklearn.datasets import load_iris
-X, y = load_iris(return_X_y=True)
+Timing sequential disk reads across individual files.
 
-X_class0 = X[y == 0]
-X_class1 = X[y == 1]
-X_class2 = X[y == 2]
+def load_individual_files(file_dir, count):
+    loaded_data = []
+    for idx in range(count):
+        file_path = os.path.join(file_dir, f"sample_{idx:05d}.pt")
+        data = torch.load(file_path)
+        loaded_data.append(data)
+    return loaded_data
 
-plt.figure()
-plt.scatter(X_class0[:, 0], X_class0[:, 1], label="Class 0", color="C0")
-plt.scatter(X_class1[:, 0], X_class1[:, 1], label="Class 1", color="C1")
-plt.scatter(X_class2[:, 0], X_class2[:, 1], label="Class 2", color="C2")
-plt.show()
+start_time = time.perf_counter()
+individual_data = load_individual_files(INDIVIDUAL_FILES_DIR, NUM_SAMPLES)
+end_time = time.perf_counter()
 
-We see that samples belonging to class 0 can be linearly separated from the rest using only the first two features.
-Exercises
+individual_loading_time = end_time - start_time
+print(f"Time to load {NUM_SAMPLES} individual files: {individual_loading_time:.4f} seconds")
 
-Exercise 1. Plot the relu and the softplus functions on the same graph.
+Step 3: Create 3 Shards Aligned with Batch Boundaries
 
+Packing individual samples into 3 shard files such that full batches are kept intact without splitting across boundaries.
 
-What is the main difference between the two functions?
+NUM_SHARDS = 3
+BATCH_SIZE = 64
 
-Exercise 2. Repeat the same scatter plot but using the digits dataset instead.
+# Calculate batch alignments
+total_batches = NUM_SAMPLES // BATCH_SIZE
+batches_per_shard = total_batches // NUM_SHARDS
+aligned_total_samples = batches_per_shard * NUM_SHARDS * BATCH_SIZE
 
-from sklearn.datasets import load_digits
-X, y = load_digits(return_X_y=True)
+print(f"Total Aligned Samples: {aligned_total_samples}")
+print(f"Batches per Shard: {batches_per_shard} (Batch size: {BATCH_SIZE})")
 
-Are pixel values good features for classifying samples?
+# Write to shards
+for shard_idx in range(NUM_SHARDS):
+    shard_batches = []
+    
+    start_batch_idx = shard_idx * batches_per_shard
+    end_batch_idx = start_batch_idx + batches_per_shard
+    
+    for batch_i in range(start_batch_idx, end_batch_idx):
+        batch_images = []
+        batch_labels = []
+        for item_i in range(BATCH_SIZE):
+            sample_idx = (batch_i * BATCH_SIZE) + item_i
+            file_path = os.path.join(INDIVIDUAL_FILES_DIR, f"sample_{sample_idx:05d}.pt")
+            sample = torch.load(file_path)
+            batch_images.append(sample["image"])
+            batch_labels.append(sample["label"])
+            
+        shard_batches.append({
+            "images": torch.stack(batch_images),
+            "labels": torch.tensor(batch_labels)
+        })
+    
+    shard_path = os.path.join(SHARDS_DIR, f"mnist_shard_{shard_idx}.pt")
+    torch.save(shard_batches, shard_path)
+    print(f"Saved Shard {shard_idx} -> {shard_path}")
+
+print("Sharding complete.")
+
+Step 4: Profiling Sharded Data Loading Time & Comparison
+
+Loading data sequentially from the 3 shard files and measuring overall performance gain.
+
+start_time = time.perf_counter()
+
+sharded_data = []
+shard_files = sorted(glob.glob(os.path.join(SHARDS_DIR, "mnist_shard_*.pt")))
+
+for shard_file in shard_files:
+    shard_content = torch.load(shard_file)
+    sharded_data.extend(shard_content)
+
+end_time = time.perf_counter()
+
+sharded_loading_time = end_time - start_time
+speedup = individual_loading_time / sharded_loading_time
+
+print("================ Profiling Summary ================")
+print(f"Individual Files Load Time : {individual_loading_time:.4f} seconds")
+print(f"Sharded Files Load Time    : {sharded_loading_time:.4f} seconds")
+print(f"Speedup Factor             : {speedup:.2f}x faster")
+print("===================================================")
+
+Step 5: Custom PyTorch IterableDataset with Buffer Shuffling
+
+Designing a custom dataset that stream-loads shards safely across multiple PyTorch loader workers and shuffles samples using an in-memory buffer.
+
+class BufferedShardedDataset(IterableDataset):
+    def __init__(self, shard_paths, shuffle_shards=True, buffer_size=1000):
+        super().__init__()
+        self.shard_paths = shard_paths
+        self.shuffle_shards = shuffle_shards
+        self.buffer_size = buffer_size
+
+    def _sample_generator(self, assigned_shards):
+        if self.shuffle_shards:
+            assigned_shards = list(assigned_shards)
+            random.shuffle(assigned_shards)
+
+        for shard_path in assigned_shards:
+            batches_in_shard = torch.load(shard_path)
+            for batch in batches_in_shard:
+                images, labels = batch["images"], batch["labels"]
+                for image, label in zip(images, labels):
+                    yield image, label
+
+    def __iter__(self):
+        worker_info = torch.utils.data.get_worker_info()
+        
+        # Partition shards across workers
+        if worker_info is None:
+            assigned_shards = list(self.shard_paths)
+        else:
+            worker_id = worker_info.id
+            num_workers = worker_info.num_workers
+            assigned_shards = self.shard_paths[worker_id::num_workers]
+
+        stream = self._sample_generator(assigned_shards)
+
+        if self.buffer_size <= 1:
+            for sample in stream:
+                yield sample
+            return
+
+        # Buffer shuffling
+        buffer = []
+        for sample in stream:
+            buffer.append(sample)
+            if len(buffer) >= self.buffer_size:
+                rand_idx = random.randint(0, len(buffer) - 1)
+                yield buffer.pop(rand_idx)
+
+        random.shuffle(buffer)
+        for sample in buffer:
+            yield sample
+
+# Create Dataset and DataLoader
+buffered_dataset = BufferedShardedDataset(
+    shard_paths=shard_files,
+    shuffle_shards=True,
+    buffer_size=1000
+)
+
+buffered_loader = DataLoader(
+    buffered_dataset,
+    batch_size=BATCH_SIZE,
+    num_workers=2,
+    pin_memory=True
+)
+
+first_images, first_labels = next(iter(buffered_loader))
+print("First batch labels after buffer shuffling:")
+print(first_labels)
+
+Step 6: Feature Extraction & Linear SVM Training
+
+Extracting image features directly from the streaming sharded DataLoader and training an SVM model with scikit-learn.
+
+print("Extracting features from sharded loader...")
+x_data = []
+y_data = []
+
+for images, labels in buffered_loader:
+    flattened_images = images.view(images.size(0), -1).numpy()
+    x_data.append(flattened_images)
+    y_data.append(labels.numpy())
+
+X = np.vstack(x_data)
+y = np.concatenate(y_data)
+
+# Split into Train and Validation sets (80/20 split)
+split_idx = int(len(X) * 0.8)
+X_train, X_val = X[:split_idx], X[split_idx:]
+y_train, y_val = y[:split_idx], y[split_idx:]
+
+print(f"Dataset extracted: {X_train.shape[0]} training samples, {X_val.shape[0]} validation samples.")
+
+# Initialize and train Linear Support Vector Classifier (LinearSVC)
+print("Training Linear SVM model...")
+svm_model = LinearSVC(max_iter=2000, random_state=42)
+
+start_time = time.perf_counter()
+svm_model.fit(X_train, y_train)
+train_time = time.perf_counter() - start_time
+
+# Evaluate
+y_pred = svm_model.predict(X_val)
+accuracy = accuracy_score(y_val, y_pred)
+
+print("================ SVM Training Results ================")
+print(f"Training Time : {train_time:.2f} seconds")
+print(f"Accuracy      : {accuracy * 100:.2f}%")
+print("======================================================")
+print("\nClassification Report:\n", classification_report(y_val, y_pred))
