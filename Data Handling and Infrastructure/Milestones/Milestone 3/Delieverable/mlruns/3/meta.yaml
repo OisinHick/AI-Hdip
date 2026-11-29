@@ -1,0 +1,6 @@
+artifact_location: file:///home/user/.gemini/antigravity-cli/brain/ddae9c76-4070-4dfc-9d1f-a95aa8749094/scratch/mlruns/3
+creation_time: 1795969965618
+experiment_id: '3'
+last_update_time: 1795969965618
+lifecycle_stage: active
+name: M3_PyTorch_MLP_GridSearch

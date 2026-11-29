@@ -1,0 +1,14 @@
+artifact_uri: file:///home/user/.gemini/antigravity-cli/brain/ddae9c76-4070-4dfc-9d1f-a95aa8749094/scratch/mlruns/2/3e391579aa10482c961c2a832c84ca8d/artifacts
+end_time: 1795969929333
+entry_point_name: ''
+experiment_id: '2'
+lifecycle_stage: active
+run_id: 3e391579aa10482c961c2a832c84ca8d
+run_name: HPO_Run_28_LogisticRegression_C5.0_MF15000
+run_uuid: 3e391579aa10482c961c2a832c84ca8d
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1795969882283
+status: 3
+user_id: oisin

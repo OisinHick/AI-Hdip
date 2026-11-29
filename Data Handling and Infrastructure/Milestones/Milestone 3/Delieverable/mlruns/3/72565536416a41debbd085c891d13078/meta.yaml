@@ -1,0 +1,14 @@
+artifact_uri: file:///home/user/.gemini/antigravity-cli/brain/ddae9c76-4070-4dfc-9d1f-a95aa8749094/scratch/mlruns/3/72565536416a41debbd085c891d13078/artifacts
+end_time: 1795970107183
+entry_point_name: ''
+experiment_id: '3'
+lifecycle_stage: active
+run_id: 72565536416a41debbd085c891d13078
+run_name: CyberMLP_HS_256_LR_0.003
+run_uuid: 72565536416a41debbd085c891d13078
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1795970068054
+status: 3
+user_id: oisin

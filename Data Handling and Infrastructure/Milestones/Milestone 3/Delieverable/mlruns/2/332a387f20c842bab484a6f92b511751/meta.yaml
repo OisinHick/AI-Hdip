@@ -1,0 +1,14 @@
+artifact_uri: file:///home/user/.gemini/antigravity-cli/brain/ddae9c76-4070-4dfc-9d1f-a95aa8749094/scratch/mlruns/2/332a387f20c842bab484a6f92b511751/artifacts
+end_time: 1795969731631
+entry_point_name: ''
+experiment_id: '2'
+lifecycle_stage: active
+run_id: 332a387f20c842bab484a6f92b511751
+run_name: HPO_Run_23_LinearSVC_C0.1_MF3000
+run_uuid: 332a387f20c842bab484a6f92b511751
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1795969726834
+status: 3
+user_id: oisin

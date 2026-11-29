@@ -1,0 +1,14 @@
+artifact_uri: file:///home/user/.gemini/antigravity-cli/brain/ddae9c76-4070-4dfc-9d1f-a95aa8749094/scratch/mlruns/1/d092635effb74f8084f9362d568fd647/artifacts
+end_time: 1795969285172
+entry_point_name: ''
+experiment_id: '1'
+lifecycle_stage: active
+run_id: d092635effb74f8084f9362d568fd647
+run_name: M2_Baseline_LogReg
+run_uuid: d092635effb74f8084f9362d568fd647
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1795969271928
+status: 3
+user_id: oisin
